@@ -25,6 +25,8 @@ data class Character(
     val pitch: Float = 1.0f,
     /** 1.0 = normal ; < 1 plus lent. */
     val speechRate: Float = 1.0f,
+    /** Si aucune voix précise n'est choisie, prendre automatiquement une voix d'homme. */
+    val preferMaleVoice: Boolean = false,
 ) {
     fun nameFor(language: CallLanguage) =
         if (language == CallLanguage.EN && englishName.isNotBlank()) englishName else name
@@ -38,9 +40,25 @@ data class Character(
         .put("englishName", englishName)
         .put("voiceNameEn", voiceNameEn ?: JSONObject.NULL)
         .put("pitch", pitch.toDouble()).put("speechRate", speechRate.toDouble())
+        .put("preferMaleVoice", preferMaleVoice)
 
     companion object {
-        fun fromJson(o: JSONObject) = Character(
+        fun fromJson(o: JSONObject): Character {
+            val c = parse(o)
+            // Installations existantes : le Père Noël enregistré avant la voix grave passe
+            // en voix d'homme ; s'il a encore ses réglages d'origine (0.75 / 0.9), on les baisse aussi.
+            if (c.id == SANTA_ID && !o.has("preferMaleVoice")) {
+                val untouched = c.pitch == 0.75f && c.speechRate == 0.9f
+                return c.copy(
+                    preferMaleVoice = true,
+                    pitch = if (untouched) SANTA_PITCH else c.pitch,
+                    speechRate = if (untouched) SANTA_RATE else c.speechRate,
+                )
+            }
+            return c
+        }
+
+        private fun parse(o: JSONObject) = Character(
             id = o.getString("id"),
             name = o.getString("name"),
             subtitle = o.optString("subtitle", "Mobile"),
@@ -51,9 +69,15 @@ data class Character(
             voiceNameEn = o.optStringOrNull("voiceNameEn"),
             pitch = o.optDouble("pitch", 1.0).toFloat(),
             speechRate = o.optDouble("speechRate", 1.0).toFloat(),
+            preferMaleVoice = o.optBoolean("preferMaleVoice", false),
         )
     }
 }
+
+internal const val SANTA_ID = "pere-noel"
+/** Voix grave du Père Noël (plus bas, la synthèse devient robotique). */
+internal const val SANTA_PITCH = 0.6f
+internal const val SANTA_RATE = 0.85f
 
 /** Un appel programmé (un seul à la fois dans cette version). */
 data class CallPlan(
@@ -95,15 +119,16 @@ internal fun JSONArray.toCharacters(): List<Character> =
 object DefaultCharacters {
     val all = listOf(
         Character(
-            id = "pere-noel",
+            id = SANTA_ID,
             name = "Père Noël",
             englishName = "Santa Claus",
             subtitle = "Mobile",
             personality = "Le Père Noël en personne. Voix grave, chaleureuse et posée, rit volontiers " +
                 "(« Oh oh oh ! »). Il appelle depuis son atelier au Pôle Nord, entouré des lutins " +
                 "et des rennes (Tornade, Furie, Rodolphe…). Bienveillant mais ferme quand il parle d'être sage.",
-            pitch = 0.75f,
-            speechRate = 0.9f,
+            pitch = SANTA_PITCH,
+            speechRate = SANTA_RATE,
+            preferMaleVoice = true,
         ),
         Character(
             id = "lutin",

@@ -60,7 +60,10 @@ class Speaker(context: Context) {
     suspend fun configure(character: Character, language: CallLanguage, forCall: Boolean) {
         if (!awaitReady()) return
         tts.language = language.locale
-        character.voiceFor(language)?.let { name -> tts.voices?.firstOrNull { it.name == name }?.let { tts.voice = it } }
+        val chosen = character.voiceFor(language)
+            ?.let { name -> runCatching { tts.voices?.firstOrNull { it.name == name } }.getOrNull() }
+            ?: if (character.preferMaleVoice) voicesFor(language).firstOrNull { isLikelyMaleVoice(it) } else null
+        chosen?.let { tts.voice = it }
         tts.setPitch(character.pitch)
         tts.setSpeechRate(character.speechRate)
         tts.setAudioAttributes(
@@ -85,6 +88,31 @@ class Speaker(context: Context) {
 
     fun stop() = tts.stop()
     fun shutdown() = tts.shutdown()
+}
+
+/** Identifiants de voix masculines du moteur Google (ex : « fr-fr-x-frd-local »). */
+private val GOOGLE_MALE_VOICE_IDS = setOf(
+    "frb", "frd", "vlf", // français (France)
+    "cab", "cad",        // français (Canada)
+    "iol", "iom", "tpd", // anglais (US)
+    "gbb", "gbd", "rjs", // anglais (GB)
+    "aub", "aud",        // anglais (Australie)
+)
+
+/**
+ * Android ne donne pas le genre d'une voix : on le devine d'après son nom ou les
+ * « features » exposées par les moteurs courants (Google, Samsung…).
+ */
+fun isLikelyMaleVoice(voice: Voice): Boolean {
+    val name = voice.name.lowercase()
+    val features = voice.features.orEmpty().map { it.lowercase() }
+    if ("female" in name || features.any { "female" in it }) return false
+    if ("male" in name || features.any { it == "male" || it.endsWith("gender=male") }) return true
+    // Samsung : « fr-FR-SMTm00 » (m = homme, f = femme).
+    if (Regex("smtm\\d").containsMatchIn(name)) return true
+    // Google : « <langue>-x-<id>-local » ou « -network ».
+    val googleId = Regex("-x-([a-z]{3})").find(name)?.groupValues?.get(1)
+    return googleId != null && googleId in GOOGLE_MALE_VOICE_IDS
 }
 
 sealed class Hearing {

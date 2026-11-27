@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import fr.appelsimule.call.Speaker
+import fr.appelsimule.call.isLikelyMaleVoice
 import fr.appelsimule.data.Character
 import fr.appelsimule.data.Storage
 import fr.appelsimule.llm.CallLanguage
@@ -80,6 +82,7 @@ fun CharacterEditScreen(storage: Storage, characterId: String?, onDone: () -> Un
     var voiceNameEn by remember { mutableStateOf(original.voiceNameEn) }
     var pitch by remember { mutableFloatStateOf(original.pitch) }
     var rate by remember { mutableFloatStateOf(original.speechRate) }
+    var preferMale by remember { mutableStateOf(original.preferMaleVoice) }
     var voicesFr by remember { mutableStateOf<List<Voice>>(emptyList()) }
     var voicesEn by remember { mutableStateOf<List<Voice>>(emptyList()) }
 
@@ -93,6 +96,7 @@ fun CharacterEditScreen(storage: Storage, characterId: String?, onDone: () -> Un
     fun current() = original.copy(
         name = name.trim(), englishName = englishName.trim(), subtitle = subtitle.trim().ifBlank { "Mobile" }, personality = personality.trim(),
         photoPath = photoPath, voiceName = voiceName, voiceNameEn = voiceNameEn, pitch = pitch, speechRate = rate,
+        preferMaleVoice = preferMale,
     )
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -135,8 +139,13 @@ fun CharacterEditScreen(storage: Storage, characterId: String?, onDone: () -> Un
             )
 
             Text("Voix", style = MaterialTheme.typography.titleMedium)
-            VoicePicker("Voix française par défaut", voicesFr, voiceName) { voiceName = it }
-            VoicePicker("Voix anglaise par défaut", voicesEn, voiceNameEn) { voiceNameEn = it }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Voix d'homme automatique", Modifier.weight(1f))
+                Switch(preferMale, { preferMale = it })
+            }
+            val auto = if (preferMale) "automatique (homme)" else "par défaut"
+            VoicePicker("Voix française $auto", voicesFr, voiceName) { voiceName = it }
+            VoicePicker("Voix anglaise $auto", voicesEn, voiceNameEn) { voiceNameEn = it }
             Text("Hauteur : ${"%.2f".format(pitch)} (plus petit = plus grave)")
             Slider(pitch, { pitch = it }, valueRange = 0.5f..2.0f)
             Text("Vitesse : ${"%.2f".format(rate)}")
@@ -191,7 +200,8 @@ private fun VoicePicker(defaultLabel: String, voices: List<Voice>, selected: Str
 private fun voiceLabel(index: Int, v: Voice?): String {
     if (v == null) return "Voix inconnue"
     val where = if (v.isNetworkConnectionRequired) "en ligne" else "hors ligne"
-    return "Voix ${index + 1} (${v.locale.toLanguageTag()}, $where)"
+    val who = if (isLikelyMaleVoice(v)) ", homme" else ""
+    return "Voix ${index + 1} (${v.locale.toLanguageTag()}, $where$who)"
 }
 
 /** Copie la photo choisie dans l'appli, réduite à 512 px. */
