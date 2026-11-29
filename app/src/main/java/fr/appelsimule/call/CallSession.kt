@@ -146,6 +146,7 @@ class CallSession(
 
     private suspend fun say(text: String) {
         _state.update { it.copy(doing = Doing.SPEAKING) }
+        audio.reapply() // la reconnaissance vocale a pu changer la sortie (haut-parleur/écouteur)
         speaker.speak(text)
         _state.update { it.copy(doing = Doing.IDLE) }
     }
