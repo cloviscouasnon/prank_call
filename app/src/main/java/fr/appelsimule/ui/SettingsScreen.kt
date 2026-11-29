@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -64,7 +64,7 @@ fun SettingsScreen(storage: Storage, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Réglages") },
-                navigationIcon = { IconButton(onClick = { save(); onBack() }) { Icon(Icons.Filled.ArrowBack, "Retour") } },
+                navigationIcon = { IconButton(onClick = { save(); onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
             )
         },
     ) { padding ->
