@@ -53,7 +53,8 @@ class Speaker(context: Context) {
         return runCatching {
             tts.voices.orEmpty()
                 .filter { it.locale.language == language.code && it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true }
-                .sortedWith(compareBy({ it.locale.country != preferredCountry }, { it.isNetworkConnectionRequired }, { it.name }))
+                // Meilleure qualité d'abord (les voix basse qualité sonnent métalliques).
+                .sortedWith(compareBy({ it.locale.country != preferredCountry }, { -it.quality }, { it.isNetworkConnectionRequired }, { it.name }))
         }.getOrDefault(emptyList())
     }
 
@@ -186,30 +187,66 @@ class Listener(private val context: Context, private val language: CallLanguage)
     fun destroy() = runCatching { recognizer?.destroy() }
 }
 
-/** Son « téléphone » : écouteur par défaut, haut-parleur à la demande. */
+/**
+ * Son « téléphone » : écouteur par défaut, haut-parleur à la demande.
+ * La reconnaissance vocale (qui tourne dans l'appli Google) peut changer la sortie
+ * en cours d'appel : on réimpose la sortie voulue dès qu'elle change.
+ */
 class CallAudio(context: Context) {
     private val am = context.getSystemService(AudioManager::class.java)
+    private val executor = context.mainExecutor
     private var previousMode = AudioManager.MODE_NORMAL
+    private var wantSpeaker = false
+    private var active = false
+
+    private val deviceListener: Any? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            AudioManager.OnCommunicationDeviceChangedListener { device ->
+                if (active && device?.type != wantedType()) {
+                    Log.d(TAG, "Sortie audio changée (${device?.type}), on remet ${wantedType()}")
+                    reapply()
+                }
+            }
+        else null
 
     fun start(speaker: Boolean) {
         previousMode = am.mode
-        am.mode = AudioManager.MODE_IN_COMMUNICATION
+        active = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.addOnCommunicationDeviceChangedListener(executor, deviceListener as AudioManager.OnCommunicationDeviceChangedListener)
+        }
         setSpeaker(speaker)
     }
 
     fun setSpeaker(on: Boolean) {
+        wantSpeaker = on
+        reapply()
+    }
+
+    /** Remet le mode appel et la sortie voulue (à appeler aussi avant chaque réplique). */
+    fun reapply() {
+        if (!active) return
+        if (am.mode != AudioManager.MODE_IN_COMMUNICATION) am.mode = AudioManager.MODE_IN_COMMUNICATION
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val wanted = if (on) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-            am.availableCommunicationDevices.firstOrNull { it.type == wanted }?.let { am.setCommunicationDevice(it) }
+            val wanted = wantedType()
+            if (am.communicationDevice?.type != wanted) {
+                am.availableCommunicationDevices.firstOrNull { it.type == wanted }?.let { am.setCommunicationDevice(it) }
+            }
         } else {
             @Suppress("DEPRECATION")
-            am.isSpeakerphoneOn = on
+            if (am.isSpeakerphoneOn != wantSpeaker) am.isSpeakerphoneOn = wantSpeaker
         }
     }
 
+    private fun wantedType() =
+        if (wantSpeaker) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+
     @Suppress("DEPRECATION")
     fun stop() {
+        if (!active) return
+        active = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.removeOnCommunicationDeviceChangedListener(deviceListener as AudioManager.OnCommunicationDeviceChangedListener)
             am.clearCommunicationDevice()
         } else {
             am.isSpeakerphoneOn = false

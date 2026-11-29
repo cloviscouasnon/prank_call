@@ -55,8 +55,20 @@ data class Character(
                     speechRate = if (untouched) SANTA_RATE else c.speechRate,
                 )
             }
+            // Anciens réglages par défaut trop extrêmes (voix métallique) : on les adoucit
+            // seulement si l'utilisateur ne les a pas modifiés.
+            OLD_DEFAULTS[c.id]?.let { (oldPitch, oldRate, newPitch) ->
+                if (c.pitch == oldPitch && c.speechRate == oldRate) return c.copy(pitch = newPitch)
+            }
             return c
         }
+
+        /** id -> (ancienne hauteur, vitesse, nouvelle hauteur). */
+        private val OLD_DEFAULTS = mapOf(
+            SANTA_ID to Triple(0.6f, SANTA_RATE, SANTA_PITCH),
+            "lutin" to Triple(1.3f, 1.05f, 1.15f),
+            "petite-souris" to Triple(1.2f, 1.0f, 1.1f),
+        )
 
         private fun parse(o: JSONObject) = Character(
             id = o.getString("id"),
@@ -75,8 +87,11 @@ data class Character(
 }
 
 internal const val SANTA_ID = "pere-noel"
-/** Voix grave du Père Noël (plus bas, la synthèse devient robotique). */
-internal const val SANTA_PITCH = 0.6f
+/**
+ * Voix grave du Père Noël. La voix d'homme est déjà grave : en dessous d'environ 0.85,
+ * la synthèse devient métallique.
+ */
+internal const val SANTA_PITCH = 0.85f
 internal const val SANTA_RATE = 0.85f
 
 /** Un appel programmé (un seul à la fois dans cette version). */
@@ -137,7 +152,7 @@ object DefaultCharacters {
             subtitle = "Pôle Nord",
             personality = "Un lutin, assistant du Père Noël. Joyeux, un peu pressé, parle avec enthousiasme " +
                 "de l'atelier, des jouets en préparation et du traîneau. Il note les enfants sages dans le grand cahier.",
-            pitch = 1.3f,
+            pitch = 1.15f,
             speechRate = 1.05f,
         ),
         Character(
@@ -147,7 +162,7 @@ object DefaultCharacters {
             subtitle = "Mobile",
             personality = "La Petite Souris qui récupère les dents de lait. Douce, discrète, un peu malicieuse. " +
                 "Elle parle de sa maison dans un trou de mur et de sa collection de petites dents.",
-            pitch = 1.2f,
+            pitch = 1.1f,
             speechRate = 1.0f,
         ),
     )

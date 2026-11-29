@@ -31,12 +31,12 @@ import androidx.compose.material.icons.filled.AddIcCall
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Dialpad
-import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,7 +137,7 @@ private fun RingingButtons(onAnswer: () -> Unit, onDecline: () -> Unit) {
     )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Message, null, tint = Grey, modifier = Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Filled.Message, null, tint = Grey, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("Répondre par message", color = Grey, fontSize = 13.sp)
         }
@@ -159,7 +159,7 @@ private fun InCallButtons(state: CallUiState, onHangUp: () -> Unit, onToggleMute
         Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             SmallAction(if (state.muted) Icons.Filled.MicOff else Icons.Filled.Mic, "Muet", state.muted, onToggleMute)
             SmallAction(Icons.Filled.Dialpad, "Clavier", keypad) { keypad = !keypad }
-            SmallAction(Icons.Filled.VolumeUp, "Haut-parleur", state.speaker, onToggleSpeaker)
+            SmallAction(Icons.AutoMirrored.Filled.VolumeUp, "Haut-parleur", state.speaker, onToggleSpeaker)
         }
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
